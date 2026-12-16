@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0c0a">
+<title>Rudy Barber – umów wizytę</title>
+<meta name="description" content="Rudy Barber, Gdynia – zarezerwuj wizytę online w minutę.">
+<meta property="og:title" content="Rudy Barber – umów wizytę">
+<meta property="og:description" content="Zarezerwuj strzyżenie online w minutę. Bez dzwonienia.">
+<meta property="og:image" content="og.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="offline" class="offline hidden">Brak internetu – terminy mogą być nieaktualne</div>
+<header class="hero">
+  <div id="logo" title="Rudy Barber"></div>
+  <div class="wordmark">RUDY <span>BARBER</span></div>
+  <p class="tagline" id="tagline">Umów wizytę w minutę. Bez dzwonienia, bez czekania.</p>
+  <div class="chips"><span class="chip" id="cityChip">📍 Gdynia</span><span class="chip hidden" id="liveChip"></span></div>
+</header>
+
+<main class="wrap">
+  <div id="mine"></div>
+
+  <div id="booking">
+    <div class="progress" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+    <section class="step">
+      <h2><span class="n">1</span>Wybierz usługi</h2>
+      <p class="muted" style="margin:-4px 0 12px;font-size:14px">Możesz zaznaczyć kilka, np. strzyżenie i brodę.</p>
+      <div id="services"><div class="empty"><span class="spin"></span></div></div>
+    </section>
+
+    <section id="stepDay" class="step hidden">
+      <h2><span class="n">2</span>Wybierz dzień</h2>
+      <div id="quick"></div>
+      <div class="days" id="days"></div>
+      <div id="dayInfo"></div>
+    </section>
+
+    <section id="stepTime" class="step hidden">
+      <h2><span class="n">3</span>Wybierz godzinę</h2>
+      <div id="times"></div>
+    </section>
+
+    <section id="stepForm" class="step hidden">
+      <h2><span class="n">4</span>Twoje dane</h2>
+      <form id="form" class="card" autocomplete="on" novalidate>
+        <label for="name">Imię</label>
+        <input id="name" required minlength="2" maxlength="60" autocomplete="given-name" placeholder="np. Kuba">
+        <label for="contact">Telefon</label>
+        <input id="contact" required inputmode="tel" type="tel" maxlength="16" autocomplete="tel" placeholder="600 700 800">
+        <label for="note">Uwagi <span class="muted">(opcjonalnie)</span></label>
+        <textarea id="note" maxlength="300" rows="2" placeholder="np. tylko boki krócej"></textarea>
+        <div class="summary" id="summary"></div>
+        <button class="btn" id="submit" type="submit">Rezerwuję wizytę</button>
+        <div id="formMsg" role="alert"></div>
+      </form>
+    </section>
+  </div>
+
+  <div id="done" class="done hidden">
+    <div class="check"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#1a0d02" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <h2>DO ZOBACZENIA!</h2>
+    <p class="muted" style="margin:4px 0 0">Twoja wizyta jest zarezerwowana.</p>
+    <div class="summary" id="doneSummary" style="text-align:left"></div>
+    <div id="doneAddr"></div>
+    <div class="code"><small>Kod wizyty (do zmiany lub odwołania)</small><b id="doneCode"></b></div>
+    <div class="row2">
+      <button class="btn ghost" id="icsBtn">📅 Do kalendarza</button>
+      <a class="btn ghost" id="gcalBtn" target="_blank" rel="noopener" style="text-decoration:none">Google Kalendarz</a>
+    </div>
+    <button class="btn ghost" id="shareBtn">📲 Poleć Rudego znajomemu</button>
+    <button class="btn" onclick="location.href=location.pathname+location.search">Umów kolejną wizytę</button>
+  </div>
+
+  <section id="aboutSec" class="hidden"></section>
+
+  <footer>
+    <div class="social" id="social"></div>
+    Masz już wizytę? <button class="linkbtn" id="manageLink">Zmień lub odwołaj kodem</button><br>
+    © Rudy Barber · <a href="panel.html">panel</a>
+  </footer>
+</main>
+<div id="bar" class="bar hidden"><div class="sum"><b id="barTitle"></b><small id="barSub"></small></div><button class="btn" id="barBtn">Dalej</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+const S = { set: null, services: [], week: {}, overrides: {}, holidays: {}, busy: [], counts: {}, picked: [], day: null, start: null, step: 1 };
+const VIP = /[?&#]vip/.test(location.href);
+const step = () => S.set?.slot_step_min || CFG.SLOT_STEP_MIN || 15;
+const ahead = () => S.set?.days_ahead || CFG.DAYS_AHEAD || 30;
+const totalDur = () => S.picked.reduce((a, s) => a + s.duration_min, 0);
+const totalPrice = () => S.picked.reduce((a, s) => a + Number(s.price_pln), 0);
+const pickedName = () => S.picked.map(s => s.name).join(" + ");
+const anyFrom = () => S.picked.some(s => s.price_from);
+
+// ---------- logo + easter egg ----------
+const lg = logoEl(); $("#logo").append(lg); let clicks = 0, clickT;
+lg.onclick = () => { clicks++; clearTimeout(clickT); clickT = setTimeout(() => clicks = 0, 1200);
+  if (clicks >= 5) { clicks = 0; lg.classList.remove("spinlogo"); void lg.offsetWidth; lg.classList.add("spinlogo"); toast("✂️ Ciach! Rudy pozdrawia"); } };
+
+// ---------- start ----------
+async function load() {
+  try {
+    S.set = await loadSettings();
+    applySettings();
+    const to = todayStr(ahead());
+    const [svc, sch, vip] = await Promise.all([
+      sb.from("services").select("*").eq("active", true).order("sort").order("id"),
+      loadSchedule(todayStr(0), to),
+      VIP ? sb.rpc("link_services") : Promise.resolve({ data: [] })
+    ]);
+    if (svc.error) throw svc.error;
+    S.services = [...svc.data, ...(vip.data || [])];
+    Object.assign(S, sch);
+    await loadBusy();
+  } catch (e) {
+    console.error(e);
+    return $("#services").replaceChildren(el("div", { class: "msg err" }, "Nie udało się wczytać terminów. ",
+      el("button", { class: "linkbtn", onclick: () => location.reload() }, "Spróbuj ponownie")));
+  }
+  renderServices(); renderLive();
+}
+async function loadBusy() {
+  const [b, c] = await Promise.all([
+    sb.rpc("get_busy", { p_from: todayStr(0), p_to: todayStr(ahead()) }),
+    sb.rpc("day_counts", { p_from: todayStr(0), p_to: todayStr(ahead()) })
+  ]);
+  if (b.error) throw b.error;
+  S.busy = b.data.map(x => [new Date(x.starts_at).getTime(), new Date(x.ends_at).getTime()]);
+  S.counts = Object.fromEntries((c.data || []).map(x => [x.day, x.cnt]));
+}
+function applySettings() {
+  const s = S.set;
+  if (s.tagline) $("#tagline").textContent = s.tagline;
+  $("#cityChip").textContent = "📍 " + (s.city || "Gdynia");
+  const soc = [];
+  if (s.instagram) soc.push(el("a", { href: "https://instagram.com/" + s.instagram.replace(/^@/, ""), target: "_blank", rel: "noopener" }, "Instagram"));
+  if (s.tiktok) soc.push(el("a", { href: "https://tiktok.com/@" + s.tiktok.replace(/^@/, ""), target: "_blank", rel: "noopener" }, "TikTok"));
+  if (s.playlist_url && /^https:\/\//.test(s.playlist_url)) soc.push(el("a", { href: s.playlist_url, target: "_blank", rel: "noopener" }, "🎧 Gra u Rudego"));
+  $("#social").replaceChildren(...soc);
+  if (s.about) $("#aboutSec").replaceChildren(el("div", { class: "card about" }, logoEl("badge-logo sm"), el("div", {}, el("b", {}, "O mnie"), el("p", {}, s.about)))), $("#aboutSec").classList.remove("hidden");
+  if (s.season_fx && new Date().getMonth() === 11) snow();
+}
+function snow() {
+  const box = el("div", { class: "snow", "aria-hidden": "true" });
+  for (let i = 0; i < 18; i++) box.append(el("i", { style: `left:${Math.random() * 100}%;font-size:${8 + Math.random() * 10}px;animation-duration:${8 + Math.random() * 10}s;animation-delay:${-Math.random() * 15}s` }, "❄"));
+  document.body.append(box);
+}
+
+// ---------- "Rudy teraz" ----------
+function renderLive() {
+  const now = Date.now(), day = todayStr(0), blocks = blocksFor(day, S.week, S.overrides);
+  const m = minutesNow();
+  const inBlock = blocks.find(b => m >= toMin(b.s) && m < toMin(b.e));
+  const chip = $("#liveChip"); chip.classList.remove("hidden");
+  if (!inBlock) {
+    const next = nearestAny();
+    chip.replaceChildren(el("span", { class: "dotl idle" }), next ? "Najbliższy wolny: " + next : "Teraz nie przyjmuje");
+    return;
+  }
+  const cur = S.busy.find(([s, e]) => s <= now && e > now);
+  if (cur) chip.replaceChildren(el("span", { class: "dotl busy" }), "Rudy teraz strzyże · wolny ok. " + fmtTime(cur[1]));
+  else chip.replaceChildren(el("span", { class: "dotl" }), "Rudy jest teraz w pracy");
+}
+function minutesNow() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: TZ, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return +p.hour * 60 + +p.minute;
+}
+function nearestAny() {
+  const save = S.picked; S.picked = S.services[0] ? [S.services[0]] : []; const n = nearest(); S.picked = save;
+  return n ? (n.day === todayStr(0) ? "dziś " : n.day === todayStr(1) ? "jutro " : fmtDayLong(n.day) + ", ") + fmtMin(n.m) : null;
+}
+
+// ---------- usługi (kilka naraz) ----------
+function renderServices() {
+  const box = $("#services");
+  if (!S.services.length) return box.replaceChildren(el("div", { class: "empty" }, "Brak usług do rezerwacji."));
+  box.replaceChildren(...S.services.map(s => {
+    const sel = S.picked.some(p => p.id === s.id);
+    return el("button", { class: "svc" + (sel ? " sel" : ""), type: "button", "aria-pressed": sel, onclick: () => toggleService(s) },
+      el("div", { class: "left" }, el("span", { class: "box" }, "✓"),
+        el("div", {}, el("div", { class: "nm" }, s.name, s.popular ? el("span", { class: "pp" }, "HIT") : null),
+          el("div", { class: "meta" }, "⏱ " + s.duration_min + " min"), s.description ? el("div", { class: "desc" }, s.description) : null)),
+      el("div", { class: "price" }, s.price_from ? el("small", {}, "od") : null, zl(s.price_pln)));
+  }));
+}
+function toggleService(s) {
+  const i = S.picked.findIndex(p => p.id === s.id);
+  if (i >= 0) S.picked.splice(i, 1); else S.picked.push(s);
+  S.picked.sort((a, b) => S.services.indexOf(a) - S.services.indexOf(b));
+  S.start = null; renderServices();
+  if (!S.picked.length) { ["#stepDay", "#stepTime", "#stepForm"].forEach(x => $(x).classList.add("hidden")); setStep(1); return updateBar(); }
+  $("#stepDay").classList.remove("hidden"); $("#stepForm").classList.add("hidden");
+  renderDays(); renderQuick();
+  if (S.day) { if (slotsFor(S.day).length) { renderTimes(); $("#stepTime").classList.remove("hidden"); } else { S.day = null; $("#stepTime").classList.add("hidden"); } }
+  setStep(2); updateBar();
+}
+function setStep(n) { S.step = n; document.querySelectorAll(".progress i").forEach((x, i) => x.classList.toggle("on", i < n)); }
+function updateBar() {
+  const bar = $("#bar");
+  if (!S.picked.length || S.step >= 4) { bar.classList.add("hidden"); document.body.classList.remove("hasbar"); return; }
+  bar.classList.remove("hidden"); document.body.classList.add("hasbar");
+  $("#barTitle").textContent = pickedName();
+  $("#barSub").textContent = `${totalDur()} min · ${anyFrom() ? "od " : ""}${zl(totalPrice())}` + (S.start ? " · " + fmtTime(S.start) : "");
+  const target = !S.day ? "#stepDay" : !S.start ? "#stepTime" : "#stepForm";
+  $("#barBtn").textContent = !S.day ? "Wybierz dzień" : !S.start ? "Wybierz godzinę" : "Dalej";
+  $("#barBtn").onclick = () => scrollTo$(target);
+}
+const scrollTo$ = s => setTimeout(() => $(s).scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+
+// ---------- terminy ----------
+function slotsForDur(day, dur, ignore) {
+  const minStart = Date.now() + (S.set?.min_lead_min ?? 30) * 60000, out = [];
+  if (S.set?.daily_limit && (S.counts[day] || 0) >= S.set.daily_limit) return out;
+  for (const b of blocksFor(day, S.week, S.overrides)) {
+    for (let m = toMin(b.s); m + dur <= toMin(b.e); m += step()) {
+      const s = warsawDate(day, m).getTime(), e = s + dur * 60000;
+      if (s < minStart || S.busy.some(([bs, be]) => s < be && e > bs && !(ignore && ignore[0] === bs + (S.set?.buffer_min || 0) * 60000))) continue;
+      out.push({ m, start: s });
+    }
+  }
+  return out;
+}
+const slotsFor = day => S.picked.length ? slotsForDur(day, totalDur()) : [];
+function nearest() {
+  for (let i = 0; i <= ahead(); i++) { const d = todayStr(i), s = slotsFor(d); if (s.length) return { day: d, ...s[0] }; }
+  return null;
+}
+function renderQuick() {
+  const n = nearest(), box = $("#quick");
+  if (!n) return box.replaceChildren();
+  const label = (n.day === todayStr(0) ? "dziś" : n.day === todayStr(1) ? "jutro" : fmtDayLong(n.day)) + ", " + fmtMin(n.m);
+  box.replaceChildren(el("button", { class: "quick", type: "button", onclick: () => { pickDay(n.day, true); pickTime(n.start); } },
+    el("div", { class: "ic" }, "⚡"), el("div", {}, el("b", {}, "Najbliższy wolny termin"), el("small", {}, label))));
+}
+const isWorkDay = day => blocksFor(day, S.week, S.overrides).length > 0;
+function renderDays() {
+  const box = $("#days"); box.replaceChildren(); let any = false;
+  for (let i = 0; i <= ahead(); i++) {
+    const day = todayStr(i), n = slotsFor(day).length, work = isWorkDay(day), full = work && !n; any ||= n > 0;
+    const [, mo, d] = day.split("-");
+    box.append(el("button", { class: "day" + (S.day === day ? " sel" : "") + (full ? " full" : ""), type: "button", disabled: !work || (full && i === 0),
+      "data-day": day, "aria-label": fmtDayLong(day) + (n ? `, ${n} wolnych` : work ? ", brak miejsc" : ", nieczynne"), onclick: () => pickDay(day) },
+      el("div", { class: "dw" }, i === 0 ? "dziś" : WD_SHORT[dayOfWeek(day)]), el("div", { class: "dn" }, +d),
+      el("div", { class: "dm" }, MON_SHORT[+mo - 1]),
+      el("div", { class: "cnt" + (n && n <= 2 ? " last" : "") }, n ? (n <= 2 ? "ostatnie" : n + " wolne") : full ? "pełno" : S.holidays[day] ? "święto" : "")));
+  }
+  if (!any) box.replaceChildren(el("div", { class: "empty", style: "width:100%" }, "Brak wolnych terminów. Zajrzyj tu wkrótce!"));
+}
+function pickDay(day, silent) {
+  S.day = day; S.start = null;
+  renderDays(); renderTimes();
+  $(`.day[data-day="${day}"]`)?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+  $("#stepTime").classList.remove("hidden"); $("#stepForm").classList.add("hidden");
+  setStep(3); updateBar();
+  if (!silent) scrollTo$("#stepTime");
+}
+function renderTimes() {
+  const slots = slotsFor(S.day), box = $("#times");
+  if (!slots.length) return box.replaceChildren(el("div", { class: "card", style: "text-align:center" },
+    el("p", { style: "margin-top:0" }, "Ten dzień jest już pełny."),
+    el("button", { class: "btn ghost", style: "margin-top:4px", onclick: () => waitlistSheet(S.day) }, "🔔 Zapisz się na listę oczekujących"),
+    el("p", { class: "muted", style: "font-size:13px;margin-bottom:0" }, "Jak ktoś odwoła wizytę, Rudy da Ci znać.")));
+  const groups = [["Rano", 0, 720], ["Po południu", 720, 1020], ["Wieczorem", 1020, 1440]];
+  box.replaceChildren(...groups.flatMap(([name, a, b]) => {
+    const g = slots.filter(s => s.m >= a && s.m < b); if (!g.length) return [];
+    return [el("div", { class: "tgroup" }, name), el("div", { class: "times" }, g.map(s =>
+      el("button", { class: "time" + (S.start === s.start ? " sel" : ""), type: "button", onclick: () => pickTime(s.start) }, fmtMin(s.m))))];
+  }));
+}
+function pickTime(start) {
+  S.start = start; renderTimes();
+  $("#stepForm").classList.remove("hidden"); $("#formMsg").replaceChildren();
+  $("#summary").replaceChildren(...summaryRows(pickedName(), totalDur(), totalPrice(), S.day, S.start, anyFrom()));
+  setStep(4); updateBar(); scrollTo$("#stepForm");
+}
+function summaryRows(name, dur, price, day, start, from) {
+  return [
+    el("div", {}, el("span", {}, "Usługa"), el("b", {}, name)),
+    el("div", {}, el("span", {}, "Kiedy"), el("b", {}, fmtDayLong(day) + ", " + fmtTime(start))),
+    el("div", {}, el("span", {}, "Czas"), el("b", {}, dur + " min")),
+    el("div", {}, el("span", {}, "Cena"), el("b", {}, (from ? "od " : "") + zl(price))),
+    el("div", {}, el("span", {}, "Płatność"), el("b", {}, S.set?.payment_info || "na miejscu"))
+  ];
+}
+
+// ---------- formularz ----------
+$("#contact").addEventListener("input", e => { const c = e.target.selectionStart === e.target.value.length; e.target.value = fmtPhone(e.target.value); if (c) e.target.selectionStart = e.target.value.length; });
+$("#form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("#name").value.trim(), contact = $("#contact").value.trim();
+  if (name.length < 2) return showErr("Podaj imię.");
+  if (phoneKey(contact).length < 9) return showErr("Podaj numer telefonu (9 cyfr).");
+  const btn = $("#submit"); btn.disabled = true; btn.replaceChildren(el("span", { class: "spin" }));
+  localStorage.setItem("rudy_client", JSON.stringify({ name, contact }));
+  const { data, error } = await sb.rpc("book", {
+    p_service_ids: S.picked.map(s => s.id), p_starts_at: new Date(S.start).toISOString(),
+    p_name: name, p_contact: contact, p_note: $("#note").value.trim() || null
+  });
+  btn.disabled = false; btn.textContent = "Rezerwuję wizytę";
+  if (error) {
+    showErr(error.code === "P0001" ? error.message : "Coś poszło nie tak. Sprawdź internet i spróbuj ponownie.");
+    try { await loadBusy(); } catch {}
+    renderDays(); renderTimes(); renderQuick(); return;
+  }
+  const end = S.start + totalDur() * 60000, addr = data.address || "";
+  const ev = { title: "Rudy Barber – " + pickedName(), start: S.start, end, location: addr,
+    details: `${pickedName()}, ${zl(totalPrice())} (${S.set?.payment_info || "płatność na miejscu"}). Kod wizyty: ${data.code}` };
+  const mine = myBookings(); mine.push({ code: data.code, service: pickedName(), start: S.start, end }); saveMine(mine);
+  $("#doneSummary").replaceChildren(...summaryRows(pickedName(), totalDur(), totalPrice(), S.day, S.start, anyFrom()));
+  $("#doneAddr").replaceChildren(addr ? el("div", { class: "addr" }, el("span", { class: "ic" }, "📍"),
+    el("div", {}, el("b", {}, addr), el("br"), el("small", { class: "muted" }, "Adres widzisz tylko Ty, bo masz rezerwację."))) : "");
+  $("#doneCode").textContent = data.code;
+  $("#icsBtn").onclick = () => downloadIcs(ev);
+  $("#gcalBtn").href = googleCalUrl(ev);
+  $("#shareBtn").onclick = share;
+  $("#booking").classList.add("hidden"); $("#mine").classList.add("hidden"); $("#bar").classList.add("hidden"); document.body.classList.remove("hasbar");
+  $("#done").classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+});
+const showErr = t => $("#formMsg").replaceChildren(el("div", { class: "msg err" }, t));
+function downloadIcs(ev) {
+  const url = URL.createObjectURL(new Blob([icsFor(ev)], { type: "text/calendar" }));
+  el("a", { href: url, download: "rudy-barber.ics" }).click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+async function share() {
+  const data = { title: "Rudy Barber", text: "Strzygę się u Rudego – zapisz się online w minutę:", url: location.origin + location.pathname };
+  if (navigator.share) { try { await navigator.share(data); } catch {} }
+  else { await navigator.clipboard?.writeText(data.text + " " + data.url); toast("Skopiowano link"); }
+}
+
+// ---------- moje wizyty ----------
+function myBookings() { try { return JSON.parse(localStorage.getItem("rudy_my") || "[]"); } catch { return []; } }
+function saveMine(list) { localStorage.setItem("rudy_my", JSON.stringify(list.filter(b => b.end > Date.now()))); }
+async function renderMine() {
+  let list = myBookings().filter(b => b.end > Date.now());
+  if (!list.length) return $("#mine").replaceChildren();
+  const fresh = await Promise.all(list.map(b => sb.rpc("get_by_code", { p_code: b.code }).then(r => r.data).catch(() => null)));
+  list = list.map((b, i) => fresh[i] ? { ...b, start: new Date(fresh[i].starts_at).getTime(), end: new Date(fresh[i].ends_at).getTime(), status: fresh[i].status, address: fresh[i].address } : b)
+    .filter(b => !b.status || b.status === "active").sort((a, b) => a.start - b.start);
+  saveMine(list);
+  if (!list.length) return $("#mine").replaceChildren();
+  const first = list[0], soon = first.start - Date.now() < 48 * 3600000;
+  $("#mine").replaceChildren(
+    soon ? el("div", { class: "banner" }, el("span", { style: "font-size:26px" }, "⏰"), el("div", {},
+      el("b", {}, (dayKeyOf(first.start) === todayStr(0) ? "Dziś" : "Jutro") + " o " + fmtTime(first.start) + " masz wizytę"),
+      el("small", {}, first.service + (first.address ? " · " + first.address : "")))) : null,
+    el("div", { class: "card mine" }, el("h3", {}, "Twoje wizyty"),
+      list.map(b => el("div", { class: "it" },
+        el("div", {}, el("b", {}, fmtDayLong(dayKeyOf(b.start)) + ", " + fmtTime(b.start)), el("br"), el("small", { class: "muted" }, b.service + " · kod " + b.code)),
+        el("button", { class: "btn sm ghost", onclick: () => manage(b.code) }, "Zmień")))));
+}
+
+// ---------- zarządzanie kodem: przenieś / odwołaj ----------
+function manage(prefill) {
+  const inp = el("input", { value: prefill || "", maxlength: 6, placeholder: "np. TYG9JF", autocapitalize: "characters",
+    style: "text-transform:uppercase;letter-spacing:4px;font-family:ui-monospace,monospace;text-align:center;font-size:22px" });
+  const out = el("div"), go = el("button", { class: "btn" }, "Pokaż wizytę");
+  const close = openSheet("Twoja wizyta", el("p", { class: "muted", style: "margin-top:0" }, "Wpisz kod z potwierdzenia rezerwacji."), inp, go, out);
+  go.onclick = async () => {
+    const { data, error } = await sb.rpc("get_by_code", { p_code: inp.value });
+    if (error || !data) return out.replaceChildren(el("div", { class: "msg err" }, "Nie znaleziono wizyty z tym kodem."));
+    if (data.status !== "active") return out.replaceChildren(el("div", { class: "msg err" }, "Ta wizyta jest już zamknięta albo odwołana."));
+    const code = inp.value.trim().toUpperCase();
+    go.classList.add("hidden"); inp.disabled = true;
+    out.replaceChildren(el("div", { class: "summary" },
+      el("div", {}, el("span", {}, "Usługa"), el("b", {}, data.service)),
+      el("div", {}, el("span", {}, "Kiedy"), el("b", {}, fmtDayLong(dayKeyOf(data.starts_at)) + ", " + fmtTime(data.starts_at))),
+      data.address ? el("div", {}, el("span", {}, "Gdzie"), el("b", {}, data.address)) : null),
+      el("button", { class: "btn", onclick: () => { close(); rescheduleSheet(code, data); } }, "🔁 Przenieś na inny termin"),
+      el("button", { class: "btn danger", style: "width:100%;padding:15px;margin-top:10px", onclick: () => { close(); cancelSheet(code); } }, "Odwołaj wizytę"));
+  };
+  if (prefill) go.click();
+}
+function cancelSheet(code) {
+  const reason = el("input", { maxlength: 200, placeholder: "np. choroba, wyjazd (opcjonalnie)" });
+  const msg = el("div"), go = el("button", { class: "btn danger", style: "width:100%;padding:15px;margin-top:14px" }, "Tak, odwołuję");
+  const close = openSheet("Odwołać wizytę?", el("p", { class: "muted", style: "margin-top:0" }, "Termin od razu zwolni się dla innych."),
+    el("label", {}, "Powód"), reason, go, msg, el("button", { class: "btn ghost", onclick: () => close() }, "Zostaw wizytę"));
+  go.onclick = async () => {
+    go.disabled = true;
+    const { error } = await sb.rpc("cancel_by_code", { p_code: code, p_reason: reason.value || null });
+    go.disabled = false;
+    if (error) return msg.replaceChildren(el("div", { class: "msg err" }, error.code === "P0001" ? error.message : "Coś poszło nie tak."));
+    saveMine(myBookings().filter(b => b.code !== code));
+    close(); toast("Wizyta odwołana. Dzięki, że dałeś znać!"); refresh();
+  };
+}
+function rescheduleSheet(code, data) {
+  const dur = data.minutes, old = [new Date(data.starts_at).getTime() - (S.set?.buffer_min || 0) * 60000];
+  let day = null, start = null;
+  const days = el("div", { class: "days", style: "margin:0" }), times = el("div"), msg = el("div");
+  const go = el("button", { class: "btn", disabled: true }, "Przenieś wizytę");
+  const drawDays = () => { days.replaceChildren(); for (let i = 0; i <= ahead(); i++) {
+    const d = todayStr(i), n = slotsForDur(d, dur, old).length; if (!n) continue; const [, mo, dd] = d.split("-");
+    days.append(el("button", { class: "day" + (day === d ? " sel" : ""), type: "button", onclick: () => { day = d; start = null; go.disabled = true; drawDays(); drawTimes(); } },
+      el("div", { class: "dw" }, WD_SHORT[dayOfWeek(d)]), el("div", { class: "dn" }, +dd), el("div", { class: "dm" }, MON_SHORT[+mo - 1]))); } };
+  const drawTimes = () => times.replaceChildren(day ? el("div", { class: "times", style: "margin-top:12px" }, slotsForDur(day, dur, old).map(s =>
+    el("button", { class: "time" + (start === s.start ? " sel" : ""), type: "button", onclick: () => { start = s.start; go.disabled = false; drawTimes(); } }, fmtMin(s.m)))) : "");
+  drawDays();
+  const close = openSheet("Nowy termin", el("p", { class: "muted", style: "margin-top:0" }, `${data.service} · ${dur} min`), days, times, go, msg);
+  go.onclick = async () => {
+    go.disabled = true;
+    const { data: r, error } = await sb.rpc("reschedule_by_code", { p_code: code, p_new_start: new Date(start).toISOString() });
+    go.disabled = false;
+    if (error) return msg.replaceChildren(el("div", { class: "msg err" }, error.code === "P0001" ? error.message : "Coś poszło nie tak."));
+    const mine = myBookings().map(b => b.code === code ? { ...b, start, end: start + dur * 60000 } : b); saveMine(mine);
+    close(); toast("Przeniesione na " + fmtDayLong(dayKeyOf(start)) + ", " + fmtTime(start)); refresh();
+  };
+}
+function waitlistSheet(day) {
+  const c = JSON.parse(localStorage.getItem("rudy_client") || "{}");
+  const name = el("input", { value: c.name || "", placeholder: "Imię", maxlength: 60 });
+  const tel = el("input", { value: c.contact || "", placeholder: "600 700 800", type: "tel", inputmode: "tel" });
+  tel.oninput = () => tel.value = fmtPhone(tel.value);
+  const msg = el("div"), go = el("button", { class: "btn" }, "Zapisz mnie");
+  const close = openSheet("Lista oczekujących", el("p", { class: "muted", style: "margin-top:0" }, fmtDayLong(day) + ". Jeśli zwolni się miejsce, Rudy napisze do Ciebie SMS."),
+    el("label", {}, "Imię"), name, el("label", {}, "Telefon"), tel, go, msg);
+  go.onclick = async () => {
+    const { error } = await sb.rpc("join_waitlist", { p_day: day, p_name: name.value, p_contact: tel.value, p_service: pickedName() || null });
+    if (error) return msg.replaceChildren(el("div", { class: "msg err" }, error.code === "P0001" ? error.message : "Coś poszło nie tak."));
+    localStorage.setItem("rudy_client", JSON.stringify({ name: name.value, contact: tel.value }));
+    close(); toast("Jesteś na liście 👍");
+  };
+}
+$("#manageLink").onclick = () => manage("");
+
+async function refresh() {
+  try { await loadBusy(); } catch { return; }
+  renderLive(); renderMine();
+  if (S.picked.length) { renderDays(); renderQuick(); if (S.day) renderTimes(); }
+}
+setInterval(() => { if (!document.hidden && !document.querySelector(".sheet") && S.step < 4) refresh(); }, 60000);
+addEventListener("offline", () => $("#offline").classList.remove("hidden"));
+addEventListener("online", () => { $("#offline").classList.add("hidden"); refresh(); });
+
+try { const c = JSON.parse(localStorage.getItem("rudy_client") || "null"); if (c) { $("#name").value = c.name || ""; $("#contact").value = fmtPhone(c.contact || ""); } } catch {}
+renderMine();
+load();
+</script>
+</body>
+</html>

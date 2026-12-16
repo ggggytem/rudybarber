@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0c0a">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rudy panel">
+<title>Panel – Rudy Barber</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- LOGOWANIE -->
+<div id="login" class="hidden">
+  <header class="hero"><div class="lg"></div><div class="wordmark">PANEL <span>RUDEGO</span></div><p class="tagline">Zaloguj się, żeby zobaczyć wizyty.</p></header>
+  <main class="wrap">
+    <form id="loginForm" class="card">
+      <label for="email">E-mail</label><input id="email" type="email" required autocomplete="username">
+      <label for="pass">Hasło</label><input id="pass" type="password" required autocomplete="current-password">
+      <button class="btn" type="submit">Zaloguj</button>
+      <div id="loginMsg"></div>
+    </form>
+    <footer><a href="index.html">← strona dla klientów</a></footer>
+  </main>
+</div>
+
+<!-- APLIKACJA -->
+<div id="app" class="hidden">
+  <div class="ptop">
+    <div class="lg"></div>
+    <div class="t"><b>RUDY BARBER</b><small id="who">panel</small></div>
+    <button class="iconbtn" id="refreshBtn" title="Odśwież" aria-label="Odśwież"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+  </div>
+
+  <main class="pmain">
+    <section id="tab-day">
+      <div class="seg" style="margin-top:6px"><button data-mode="day" class="sel">Dzień</button><button data-mode="week">Tydzień</button></div>
+      <div class="datenav">
+        <button class="iconbtn" id="prevDay" aria-label="Wstecz">‹</button>
+        <div class="lbl" id="dayLbl" title="Wróć do dziś"></div>
+        <button class="iconbtn" id="nextDay" aria-label="Dalej">›</button>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div id="dayExtra"></div>
+      <div id="timeline"></div>
+    </section>
+
+    <section id="tab-list" class="hidden">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div class="sec-title">Nadchodzące</div>
+        <label style="margin:0;display:flex;gap:8px;align-items:center;font-weight:500;color:var(--muted);font-size:13px">anulowane
+          <span class="sw"><input type="checkbox" id="showCancelled"><span></span></span></label>
+      </div>
+      <div id="list"></div>
+    </section>
+
+    <section id="tab-sched" class="hidden">
+      <div class="sec-title">Stały tydzień</div>
+      <p class="sec-sub">Ustaw raz, powtarza się co tydzień. Dodaj kilka bloków, żeby zrobić przerwę (np. 08:00–10:00 i 14:00–18:00).</p>
+      <div class="card" id="week"></div>
+      <div style="display:flex;align-items:end;justify-content:space-between;gap:10px">
+        <div class="sec-title">Wyjątki</div>
+        <button class="btn sm ghost" id="vacBtn" style="margin-bottom:12px">🌴 Urlop / wolne</button>
+      </div>
+      <p class="sec-sub">Kliknij dzień, żeby zmienić godziny tylko w tym dniu. Kropka pokazuje zapełnienie.</p>
+      <div class="card" id="exceptions"></div>
+    </section>
+
+    <section id="tab-clients" class="hidden">
+      <div class="sec-title">Klienci</div>
+      <input id="cSearch" placeholder="Szukaj po imieniu lub telefonie" style="margin-bottom:10px">
+      <div class="seg" id="cSort" style="margin-bottom:12px"><button data-s="recent" class="sel">Ostatnio</button><button data-s="old">Dawno nie byli</button><button data-s="top">Najczęściej</button></div>
+      <div id="clientList"></div>
+    </section>
+
+    <section id="tab-more" class="hidden">
+      <div id="moreBody"></div>
+    </section>
+  </main>
+
+  <button class="fab" id="fab" title="Dodaj wizytę lub blokadę" aria-label="Dodaj wizytę">+</button>
+  <nav class="tabbar"><div class="in">
+    <button class="tab sel" data-tab="day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Dzień</button>
+    <button class="tab" data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Wizyty<span class="badge-n hidden" id="newBadge"></span></button>
+    <button class="tab" data-tab="sched"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Grafik</button>
+    <button class="tab" data-tab="clients"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a4 4 0 0 1 0 8M22 21c0-3-1.5-5-4-5.7"/></svg>Klienci</button>
+    <button class="tab" data-tab="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>Więcej</button>
+  </div></nav>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
