@@ -16,12 +16,16 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div class="bgfx" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i><div class="grid"></div></div>
+<div class="grain" aria-hidden="true"></div>
 <div id="offline" class="offline hidden">Brak internetu – terminy mogą być nieaktualne</div>
 <header class="hero">
-  <div id="logo" title="Rudy Barber"></div>
-  <div class="wordmark">RUDY <span>BARBER</span></div>
+  <div class="logowrap"><span class="ring"></span><span class="ring r2"></span><div id="logo" title="Rudy Barber"></div></div>
+  <div class="eyebrow"><span></span>Barber · Gdynia<span></span></div>
+  <h1 class="wordmark" aria-label="Rudy Barber"><span class="w1">RUDY</span> <span class="w2">BARBER</span></h1>
   <p class="tagline" id="tagline">Umów wizytę w minutę. Bez dzwonienia, bez czekania.</p>
   <div class="chips"><span class="chip" id="cityChip">📍 Gdynia</span><span class="chip hidden" id="liveChip"></span></div>
+  <div class="perks"><div><b>30 s</b><small>i masz termin</small></div><div><b>0 zł</b><small>za rezerwację</small></div><div><b id="perkPay">BLIK</b><small>lub gotówka</small></div></div>
 </header>
 
 <main class="wrap">
@@ -91,6 +95,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
+<script src="fx.js" defer></script>
 <script>
 const S = { set: null, services: [], week: {}, overrides: {}, holidays: {}, busy: [], counts: {}, picked: [], day: null, start: null, step: 1 };
 const VIP = /[?&#]vip/.test(location.href);
@@ -141,17 +146,13 @@ function applySettings() {
   const s = S.set;
   if (s.tagline) $("#tagline").textContent = s.tagline;
   $("#cityChip").textContent = "📍 " + (s.city || "Gdynia");
+  $(".eyebrow").childNodes[1].textContent = "Barber · " + (s.city || "Gdynia");
   const soc = [];
   if (s.instagram) soc.push(el("a", { href: "https://instagram.com/" + s.instagram.replace(/^@/, ""), target: "_blank", rel: "noopener" }, "Instagram"));
   if (s.tiktok) soc.push(el("a", { href: "https://tiktok.com/@" + s.tiktok.replace(/^@/, ""), target: "_blank", rel: "noopener" }, "TikTok"));
   if (s.playlist_url && /^https:\/\//.test(s.playlist_url)) soc.push(el("a", { href: s.playlist_url, target: "_blank", rel: "noopener" }, "🎧 Gra u Rudego"));
   $("#social").replaceChildren(...soc);
   if (s.about) $("#aboutSec").replaceChildren(el("div", { class: "card about" }, logoEl("badge-logo sm"), el("div", {}, el("b", {}, "O mnie"), el("p", {}, s.about)))), $("#aboutSec").classList.remove("hidden");
-}
-function snow() {
-  const box = el("div", { class: "snow", "aria-hidden": "true" });
-  for (let i = 0; i < 18; i++) box.append(el("i", { style: `left:${Math.random() * 100}%;font-size:${8 + Math.random() * 10}px;animation-duration:${8 + Math.random() * 10}s;animation-delay:${-Math.random() * 15}s` }, "❄"));
-  document.body.append(box);
 }
 
 // ---------- "Rudy teraz" ----------
@@ -323,7 +324,7 @@ $("#form").addEventListener("submit", async e => {
   $("#shareBtn").onclick = share;
   $("#booking").classList.add("hidden"); $("#mine").classList.add("hidden"); $("#bar").classList.add("hidden"); document.body.classList.remove("hasbar");
   $("#done").classList.remove("hidden");
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  $("#done").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 const showErr = t => $("#formMsg").replaceChildren(el("div", { class: "msg err" }, t));
 function downloadIcs(ev) {
