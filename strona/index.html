@@ -147,7 +147,6 @@ function applySettings() {
   if (s.playlist_url && /^https:\/\//.test(s.playlist_url)) soc.push(el("a", { href: s.playlist_url, target: "_blank", rel: "noopener" }, "🎧 Gra u Rudego"));
   $("#social").replaceChildren(...soc);
   if (s.about) $("#aboutSec").replaceChildren(el("div", { class: "card about" }, logoEl("badge-logo sm"), el("div", {}, el("b", {}, "O mnie"), el("p", {}, s.about)))), $("#aboutSec").classList.remove("hidden");
-  if (s.season_fx && new Date().getMonth() === 11) snow();
 }
 function snow() {
   const box = el("div", { class: "snow", "aria-hidden": "true" });
